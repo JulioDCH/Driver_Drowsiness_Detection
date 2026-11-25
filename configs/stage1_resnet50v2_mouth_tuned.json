@@ -1,0 +1,8 @@
+{
+  "extends": "stage1_resnet50v2_mouth.json",
+  "name": "resnet50v2_mouth_tuned",
+  "training": {
+    "patience": 8,
+    "fine_tune": {"epochs": 30, "learning_rate": 0.00003}
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "extends": "stage1_base.json",
+  "name": "resnet50v2_mouth",
+  "task": "mouth",
+  "model": {"backbone": "ResNet50V2"}
+}

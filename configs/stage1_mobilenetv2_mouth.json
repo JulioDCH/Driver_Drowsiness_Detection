@@ -1,0 +1,6 @@
+{
+  "extends": "stage1_base.json",
+  "name": "mobilenetv2_mouth",
+  "task": "mouth",
+  "model": {"backbone": "MobileNetV2"}
+}

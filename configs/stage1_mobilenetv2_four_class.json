@@ -1,0 +1,6 @@
+{
+  "extends": "stage1_base.json",
+  "name": "mobilenetv2_four_class",
+  "task": "four_class",
+  "model": {"backbone": "MobileNetV2"}
+}

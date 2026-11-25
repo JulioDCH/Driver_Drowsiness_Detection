@@ -1,0 +1,14 @@
+{
+  "seed": 42,
+  "splits_dir": "data/processed/splits",
+  "image_size": 224,
+  "augmentation": {"rotation_degrees": 10, "brightness": 0.15, "contrast": 0.15},
+  "model": {"dropout": 0.3, "dense_units": 128},
+  "training": {
+    "batch_size": 32,
+    "patience": 4,
+    "class_weight_max_ratio": 1.2,
+    "head": {"epochs": 15, "learning_rate": 0.001},
+    "fine_tune": {"epochs": 15, "learning_rate": 0.00001, "unfreeze_fraction": 0.3}
+  }
+}
