@@ -1,0 +1,6 @@
+{
+  "extends": "stage4_base.json",
+  "name": "stage4_ablation_eyes",
+  "ablation": "eyes",
+  "with_perclos": false
+}

@@ -1,0 +1,15 @@
+{
+  "name": "stage4_base",
+  "architecture": "bilstm",
+  "ablation": "eyes_mouth_pose",
+  "with_perclos": true,
+  "sequence_length": 30,
+  "batch_size": 32,
+  "epochs": 40,
+  "patience": 8,
+  "dropout": 0.2,
+  "seed": 42,
+  "features_dir": "data/processed/features",
+  "model_dir": "models",
+  "verbose": 0
+}

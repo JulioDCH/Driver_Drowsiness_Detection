@@ -11,7 +11,7 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 | 1 | Entorno reproducible, auditoría de datos y splits sin fuga | Completado |
 | 2 | Etapa A: preprocesado y clasificación de ojos/boca | Planificado |
 | 3 | Etapa B: extracción de features faciales y baseline EAR/MAR | Planificado |
-| 4 | Modelos temporales y ablaciones de features | Planificado |
+| 4 | Modelos temporales y ablaciones de features | Implementado, pendiente de features completas de Sprint 3 |
 | 5 | Generalización, evaluación final, demo y documentación | Planificado |
 
 ## Sprint 1 - Entorno, datos y splits (COMPLETADO)

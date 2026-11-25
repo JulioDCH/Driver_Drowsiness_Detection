@@ -1,0 +1,5 @@
+{
+  "extends": "stage4_base.json",
+  "name": "stage4_cnn_transformer",
+  "architecture": "cnn_transformer"
+}
