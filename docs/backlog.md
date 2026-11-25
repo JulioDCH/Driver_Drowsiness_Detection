@@ -2,14 +2,14 @@
 
 Sistema de detección de somnolencia en conductores mediante Deep Learning, organizado en cinco sprints secuenciales.
 
-**Estado actual:** Sprint 1 completado. Sprints 2-5 planificados.
+**Estado actual:** Sprints 1 y 2 completados. Sprints 3-5 planificados.
 
 ## Resumen de sprints
 
 | Sprint | Objetivo | Estado |
 |---|---|---|
 | 1 | Entorno reproducible, auditoría de datos y splits sin fuga | Completado |
-| 2 | Etapa A: preprocesado y clasificación de ojos/boca | Planificado |
+| 2 | Etapa A: preprocesado y clasificación de ojos/boca | Completado |
 | 3 | Etapa B: extracción de features faciales y baseline EAR/MAR | Planificado |
 | 4 | Modelos temporales y ablaciones de features | Planificado |
 | 5 | Generalización, evaluación final, demo y documentación | Planificado |
@@ -51,7 +51,7 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 - `scripts/audit_data.py` y `scripts/build_splits.py` comparten lógica mediante import directo; si crece, conviene moverla a `src/utils/`.
 - La máscara/recorte facial de la Etapa B aún no está implementada; solo se validó la detección de landmarks.
 
-## Sprint 2 - Etapa A: preprocesado y clasificación
+## Sprint 2 - Etapa A: preprocesado y clasificación (COMPLETADO)
 
 **Objetivo:** entrenar y comparar los clasificadores de estado de ojos y boca sobre los splits ya construidos.
 
@@ -75,9 +75,22 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 
 **Criterios de aceptación**
 
-- Cada entrenamiento se reproduce con semilla y configuración registradas.
-- Las métricas se calculan sobre `val` y se reportan una sola vez sobre `test`.
-- No se usan imágenes de `test` durante el ajuste de hiperparámetros.
+- [x] Cada entrenamiento registra semilla, configuración, versiones y hash de los splits (`run.json`). Repetición exacta verificada en `mobilenetv2_eyes`.
+- [x] Las métricas se calculan sobre `val` y se reportan una sola vez sobre `test`.
+- [x] No se usan imágenes de `test` durante el ajuste de hiperparámetros.
+
+**Resultados obtenidos (test)**
+
+- Ojos: MobileNetV2 99,54 %, ResNet50V2 100 % (FNR 0 % en ambos).
+- Boca (tuned): MobileNetV2 92,63 % (FNR 6,48 %), ResNet50V2 97,70 % (FNR 1,85 %).
+- Cuatro clases: MobileNetV2 96,32 %, ResNet50V2 97,24 %.
+- Detalle en `docs/stage1_results.md`; interpretación en `docs/stage1_notes.md`.
+
+**Deuda técnica asumida**
+
+- Los splits no separan por persona; las métricas de boca son probablemente optimistas.
+- Una sola semilla: falta estimar la varianza.
+- El modelo de cuatro clases no recibió el ajuste extra de los binarios de boca.
 
 ## Sprint 3 - Etapa B: extracción de features y baseline
 
@@ -174,7 +187,7 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
 | Sin clase `Alert` en NITYMED | Bloquea el modelo temporal | Definir mapeo de etiquetas al inicio del Sprint 3 |
-| Conflictos de etiqueta `yawn`/`no_yawn` | Ruido de entrenamiento | Agrupados en un mismo split; revisar en Sprint 2 |
+| Conflictos de etiqueta `yawn`/`no_yawn` | Ruido de entrenamiento | Revisados por muestreo en Sprint 2: casi todos correctos; 2 imágenes dudosas en el grupo 791 |
 | Resoluciones heterogéneas en ojos | Preprocesado inestable | Redimensionado único a 224x224 |
 | Fuga entre frames de un mismo video | Métricas infladas | Splits por video ya implementados |
 | Dominio nocturno distinto al de las imágenes | Baja generalización | Experimento 6 y análisis de dominio |
