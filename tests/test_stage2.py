@@ -1,13 +1,16 @@
 import numpy as np
+import pandas as pd
+import pytest
 
 from src.stage2_temporal_analysis.extract import TEMPORAL_LABELS, temporal_label
 from src.stage2_temporal_analysis.features import (
     aggregate_window,
     eye_aspect_ratio,
+    head_pose,
     longest_true_run,
     mouth_aspect_ratio,
 )
-from scripts.report_stage3 import binary_metrics, predict
+from scripts.report_stage3 import apply, binary_metrics, predict, search_thresholds
 
 
 def test_temporal_label_mapping_is_explicit_and_complete():
@@ -39,23 +42,47 @@ def test_eye_aspect_ratio_decreases_for_closed_eye():
 
 def test_mar_increases_for_open_mouth():
     points = np.zeros((478, 3), dtype=np.float32)
-    indices = (61, 81, 13, 311, 291, 405, 178, 14)
-    values = np.asarray([
-        [-1.0, 0.0, 0.0],
-        [-0.5, 0.1, 0.0],
-        [0.0, 0.2, 0.0],
-        [0.5, 0.1, 0.0],
-        [1.0, 0.0, 0.0],
-        [0.5, -0.1, 0.0],
-        [0.0, -0.2, 0.0],
-        [-0.5, -0.1, 0.0],
-    ])
-    points[list(indices)] = values
+    points[61] = [-1.0, 0.0, 0.0]
+    points[291] = [1.0, 0.0, 0.0]
+    for upper, lower in ((82, 87), (13, 14), (312, 317)):
+        points[upper] = [0.0, 0.05, 0.0]
+        points[lower] = [0.0, -0.05, 0.0]
     closed_mar = mouth_aspect_ratio(points)
-    points[13, 1] = 0.5
-    points[14, 1] = -0.5
+    for upper, lower in ((82, 87), (13, 14), (312, 317)):
+        points[upper, 1], points[lower, 1] = 0.5, -0.5
     open_mar = mouth_aspect_ratio(points)
-    assert open_mar > closed_mar
+    assert closed_mar == pytest.approx(0.05)
+    assert open_mar == pytest.approx(0.5)
+
+
+def test_head_pose_is_continuous_around_frontal_face():
+    def rotation_x(degrees):
+        angle = np.radians(degrees)
+        matrix = np.eye(4)
+        matrix[1:3, 1:3] = [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
+        return matrix
+
+    assert head_pose(np.eye(4)) == pytest.approx((0.0, 0.0, 0.0))
+    assert head_pose(rotation_x(5))[0] == pytest.approx(5.0)
+    assert head_pose(rotation_x(-5))[0] == pytest.approx(-5.0)
+    assert all(np.isnan(head_pose(None)))
+
+
+def test_baseline_can_disable_a_rule_that_points_the_wrong_way():
+    # Drowsy videos: low EAR. Alert videos: high MAR (yawning). A MAR rule would hurt.
+    rows = []
+    for video in range(6):
+        drowsy = video < 3
+        for window in range(4):
+            rows.append({
+                "path": f"v{video}", "temporal_label": "Drowsy" if drowsy else "Alert",
+                "ear_mean": 0.12 if drowsy else 0.30, "mar_mean": 0.10 if drowsy else 0.70,
+                "perclos": 0.0,
+            })
+    thresholds = search_thresholds(pd.DataFrame(rows))
+    assert thresholds["mar_above"] == np.inf
+    metrics, _ = apply(pd.DataFrame(rows), thresholds)
+    assert metrics["video"]["balanced_accuracy"] == 1.0
 
 
 def test_window_aggregate_reports_perclos_and_closure_duration():

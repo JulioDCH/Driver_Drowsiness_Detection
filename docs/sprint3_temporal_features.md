@@ -2,68 +2,79 @@
 
 ## Temporal label decision
 
-The NITYMED video categories do not contain an `Alert` folder. To obtain the
-required two-way temporal label while keeping the warning categories distinct,
-the Sprint 3 mapping is:
+NITYMED has no alert recordings: both of its categories are drowsiness events.
+The binary target is therefore defined per video:
 
-| NITYMED category | Temporal label |
+| NITYMED category | Code label | Meaning |
+|---|---|---|
+| `Microsleep` | `Drowsy` (1, positive) | video showing microsleep episodes |
+| `Yawning` | `Alert` (0, negative) | video showing yawning episodes |
+
+The names `Drowsy`/`Alert` are kept for code compatibility, but the task is
+really **microsleep vs. yawning**. A model that scores well here recognises
+the type of drowsiness event; it does not show that it can tell an alert
+driver from a drowsy one. That question needs alert footage or interval-level
+annotations, which NITYMED does not provide. Every window inherits its video's
+label, including windows in which nothing happens.
+
+## Feature extraction
+
+`python scripts/run_stage3.py --workers 8` processes every frame of the 126
+videos (about 15 minutes on 8 CPU processes) with the MediaPipe Face Landmarker
+Tasks API.
+
+- One landmarker per video, so tracking state never carries over between videos.
+- Up to two faces are detected and the largest is kept: 13 videos show a
+  passenger in some frames.
+- Landmarks are converted to pixels before computing ratios. MediaPipe
+  coordinates are normalised separately by width and height, which stretched
+  vertical distances by 1280/720 = 1.78 and inflated EAR and MAR.
+- Head pose comes from MediaPipe's facial transformation matrix. The previous
+  `solvePnP` model produced a pitch that jumped between +180 and -180 degrees
+  for a frontal face.
+- MAR uses inner-lip pairs (82-87, 13-14, 312-317) over the mouth width
+  (61-291).
+- Frames without a face are kept as rows with `face_detected = False`.
+
+Per frame: left/right/mean EAR, MAR, pitch, yaw, roll. Per 30-frame window
+(stride 15, as in Sprint 1): mean, std, min and max of EAR, MAR and pose,
+plus PERCLOS (share of frames with EAR < 0.21), yawn frequency, and longest
+eye closure.
+
+## Coverage
+
+| Measure | Value |
 |---|---|
-| `Microsleep` | `Drowsy` |
-| `Yawning` | `Alert` |
+| Frames | 146,484 |
+| Frames with a face | 98.1% |
+| Windows with at least one detected frame | 9,573 of 9,589 (99.8%) |
+| Lowest video detection rate | 80.3% (`P1042776`, Yawning) |
 
-This is an **explicit baseline convention**, not an automatic ground-truth
-annotation. `Yawning` is treated as an alert-state warning category rather than
-as proof of a microsleep episode. It prevents the temporal binary task from
-having a single observed class. The threshold baseline and every later temporal
-model must use this mapping and the existing train/validation/test video splits.
+The 16 windows without any detected face are excluded from the baseline and
+the models. Per-video rates are in `data/processed/features/video_detection.csv`.
 
-The mapping can be revisited in Sprint 4 only if frame-level or interval-level
-annotations become available.
+## Baseline (Experiment 1)
 
-## Features
+`python scripts/report_stage3.py`
 
-The MediaPipe Face Landmarker returns 478 normalized facial landmarks. For
-each detected frame, the pipeline calculates:
+- **Window rule:** a window is flagged when mean EAR < a, mean MAR > b, or
+  PERCLOS > c. Each rule can also be switched off; on ties, the simpler rule
+  wins. Switching rules off is needed because, with this label definition,
+  a high MAR points to the negative class.
+- **Video rule:** a video is predicted `Drowsy` when the share of flagged
+  windows is >= d.
+- **Selection:** the parameters maximise video balanced accuracy on train+val.
+  They use the same 5 stratified video folds as Sprint 4, so the
+  cross-validated numbers are directly comparable.
+- **Test:** evaluated once; `results/stage3/baseline.json` blocks a rerun
+  unless `--force-test` is given.
 
-- left EAR and right EAR, with their mean;
-- MAR;
-- head pitch, yaw, and roll;
-- PERCLOS for a 30-frame window;
-- yawning frequency;
-- longest eye-closure duration.
+The final rule keeps only PERCLOS > 0.20 with a video fraction >= 0.30. Its
+cross-validated balanced accuracy is 60.2% (8 of 16 microsleep videos
+detected). See [stage4_results.md](stage4_results.md).
 
-Per-window aggregates contain mean, standard deviation, minimum, and maximum
-for EAR, MAR, pitch, yaw, and roll.
+## Outputs
 
-## Baseline
-
-The Experiment 1 baseline predicts `Drowsy` when at least one of these
-validation-selected rules is true:
-
-- mean EAR is below its threshold;
-- mean MAR is above its threshold;
-- PERCLOS is above its threshold.
-
-Thresholds are selected only on `val`. The `test` split is evaluated once and
-is protected by `stage3_baseline_test.json` plus `--force-test`.
-
-## Reproducibility
-
-1. Download the model:
-   `python scripts/download_landmarker.py`
-2. Extract features:
-   `python scripts/run_stage3.py`
-3. Report the threshold baseline:
-   `python scripts/report_stage3.py`
-
-The feature run writes:
-
-- `data/processed/features/frame_features.csv`
-- `data/processed/features/window_features.csv`
-- `data/processed/features/video_detection.csv`
-- `data/processed/features/extraction_summary.json`
-
-The baseline run writes:
-
-- `results/stage3_baseline_metrics.csv`
-- `results/stage3_baseline_test.json`
+- `data/processed/features/frame_features.csv`, `window_features.csv`,
+  `video_detection.csv`, `extraction_summary.json`
+- `results/stage3/baseline.json`

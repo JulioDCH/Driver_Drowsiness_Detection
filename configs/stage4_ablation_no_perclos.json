@@ -1,0 +1,6 @@
+{
+  "extends": "stage4_base.json",
+  "name": "stage4_ablation_no_perclos",
+  "ablation": "eyes_mouth_pose",
+  "with_perclos": false
+}

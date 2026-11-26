@@ -1,119 +1,108 @@
+"""One-off test evaluation of a trained Stage 4 model.
+
+    python -m src.stage2_temporal_analysis.evaluate --config configs/stage4_bilstm.json
+
+The test report is written once; rerunning requires --force-test.
+"""
+
+import argparse
 import json
+import time
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
-from sklearn.metrics import accuracy_score, balanced_accuracy_score, confusion_matrix, f1_score
 
-from src.stage2_temporal_analysis.dataset import load_sequences, scale_sequences
+from src.stage2_temporal_analysis.dataset import (
+    build_sequences,
+    feature_columns,
+    load_videos,
+    scale_sequences,
+)
+from src.stage2_temporal_analysis.metrics import binary_metrics, video_level_predictions
+from src.utils.config import load_config
 
-
-def binary_metrics(y_true, y_pred):
-    matrix = confusion_matrix(y_true, y_pred, labels=[0, 1])
-    tn, fp, fn, tp = matrix.ravel()
-    return {
-        "accuracy": float(accuracy_score(y_true, y_pred)),
-        "balanced_accuracy": float(balanced_accuracy_score(y_true, y_pred)),
-        "f1_drowsy": float(f1_score(y_true, y_pred, pos_label=1, zero_division=0)),
-        "confusion_matrix": {
-            "tn_alert": int(tn),
-            "fp_alert_as_drowsy": int(fp),
-            "fn_drowsy_as_alert": int(fn),
-            "tp_drowsy": int(tp),
-        },
-        "fpr": float(fp / (fp + tn)) if fp + tn else 0.0,
-        "fnr": float(fn / (fn + tp)) if fn + tp else 0.0,
-    }
+__all__ = ["binary_metrics", "video_level_predictions", "evaluate"]
 
 
-def video_level_predictions(probabilities, paths, y_true):
-    frame = pd.DataFrame({
-        "path": paths,
-        "probability": probabilities,
-        "label": y_true,
-    })
-    grouped = frame.groupby("path", sort=True).agg(
-        probability=("probability", "mean"),
-        label=("label", "first"),
-    )
-    predictions = (grouped["probability"].to_numpy() >= 0.5).astype(int)
-    return grouped.index.to_numpy(), grouped["label"].to_numpy(), predictions, grouped["probability"].to_numpy()
+def measure_latency(model, input_shape, repeats=200, warmup=20):
+    """Median single-window forward pass in milliseconds."""
+    import tensorflow as tf
+
+    forward = tf.function(lambda batch: model(batch, training=False))
+    batch = tf.zeros((1, *input_shape), tf.float32)
+    times = []
+    for step in range(warmup + repeats):
+        started = time.perf_counter()
+        forward(batch).numpy()
+        if step >= warmup:
+            times.append(time.perf_counter() - started)
+    return float(np.median(times) * 1000)
 
 
-def evaluate(config_path, split="val", force_test=False):
-    from src.utils.config import load_config
+def evaluate(config, models_dir="models", results_dir="results", force_test=False):
+    import keras
 
-    config = load_config(config_path)
-    results_dir = Path(config["model_dir"]).parent.parent / "results"
-    results_dir.mkdir(parents=True, exist_ok=True)
-    test_report = results_dir / f"{config['name']}_{split}.json"
-    if split == "test" and test_report.exists() and not force_test:
-        raise SystemExit(
-            f"{test_report} already exists. The test split is reported once; "
-            "use force_test=True for deliberate reruns."
-        )
+    import src.stage2_temporal_analysis.models  # noqa: F401  (registers custom layers)
 
-    x, y, paths = load_sequences(
-        config["features_dir"],
-        split,
-        config["ablation"],
-        config["with_perclos"],
+    name = config["name"]
+    result_dir = Path(results_dir) / "stage4" / name
+    report_path = result_dir / "test.json"
+    if report_path.exists() and not force_test:
+        raise SystemExit(f"{report_path} exists: test is reported once (use --force-test)")
+
+    model_dir = Path(models_dir) / "stage4" / name
+    model = keras.models.load_model(model_dir / "model.keras")
+    scaler = np.load(model_dir / "scaler.npz")
+    videos, windows = load_videos(config["features_dir"])
+    x, y, paths = build_sequences(
+        videos,
+        windows[windows["split"] == "test"],
+        feature_columns(config["ablation"], config["with_perclos"]),
         config["sequence_length"],
+        config["ear_closed_threshold"],
     )
-    model_dir = Path(config["model_dir"])
-    scaler = np.load(model_dir / f"{config['name']}_scaler.npz")
-    x = scale_sequences(x, scaler["mean"], scaler["std"])
-
-    try:
-        from tensorflow import keras
-    except Exception as exc:
-        raise ImportError("TensorFlow/Keras is required to evaluate a trained temporal model") from exc
-    model = keras.models.load_model(model_dir / f"{config['name']}.keras")
-    probabilities = model.predict(x, batch_size=config["batch_size"], verbose=0).ravel()
-    video_paths, video_true, video_pred, video_probabilities = video_level_predictions(
+    probabilities = model.predict(
+        scale_sequences(x, scaler["mean"], scaler["std"]), batch_size=1024, verbose=0
+    ).ravel()
+    video_paths, video_true, video_pred, video_prob = video_level_predictions(
         probabilities, paths, y
     )
-    metrics = binary_metrics(video_true, video_pred)
-
     report = {
         "generated": datetime.now().isoformat(timespec="seconds"),
-        "name": config["name"],
+        "name": name,
         "architecture": config["architecture"],
         "ablation": config["ablation"],
         "with_perclos": config["with_perclos"],
-        "split": split,
-        "validation_level": "video",
-        "window_count": len(y),
-        "video_count": len(video_paths),
-        "metrics": metrics,
+        "split": "test",
+        "video": binary_metrics(video_true, video_pred, video_prob),
+        "window": binary_metrics(y, (probabilities >= 0.5).astype(int), probabilities),
+        "latency_ms_per_window": measure_latency(model, x.shape[1:]),
+        "model_size_kb": (model_dir / "model.keras").stat().st_size / 1e3,
+        "parameters": int(model.count_params()),
         "videos": [
-            {
-                "path": str(path),
-                "probability": float(probability),
-                "label": int(label),
-                "prediction": int(prediction),
-            }
-            for path, probability, label, prediction in zip(
-                video_paths, video_probabilities, video_true, video_pred
-            )
+            {"path": str(p), "label": int(t), "prediction": int(d), "probability": float(s)}
+            for p, t, d, s in zip(video_paths, video_true, video_pred, video_prob)
         ],
     }
-    test_report.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    result_dir.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(
+        f"{name} [test]: video bal. acc. {report['video']['balanced_accuracy']:.3f}, "
+        f"FNR {report['video']['fnr']:.3f}"
+    )
     return report
 
 
-if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
-    parser.add_argument("--split", choices=("val", "test"), default="val")
+    parser.add_argument("--models-dir", default="models")
+    parser.add_argument("--results-dir", default="results")
     parser.add_argument("--force-test", action="store_true")
     args = parser.parse_args()
-    print(
-        json.dumps(
-            evaluate(args.config, args.split, args.force_test),
-            indent=2,
-        )
-    )
+    evaluate(load_config(args.config), args.models_dir, args.results_dir, args.force_test)
+
+
+if __name__ == "__main__":
+    main()

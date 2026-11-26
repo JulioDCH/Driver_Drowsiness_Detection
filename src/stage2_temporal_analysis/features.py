@@ -1,12 +1,12 @@
-from collections import deque
-
-import cv2
 import numpy as np
 
 
 LEFT_EYE = (33, 160, 158, 133, 153, 144)
 RIGHT_EYE = (362, 385, 386, 263, 374, 380)
-MOUTH = (61, 81, 13, 311, 291, 405, 178, 14)
+# Outer mouth corners, then matching inner-lip pairs (upper, lower) left to right.
+MOUTH_CORNERS = (61, 291)
+MOUTH_PAIRS = ((82, 87), (13, 14), (312, 317))
+FRAME_FEATURES = ("left_ear", "right_ear", "ear", "mar", "pitch", "yaw", "roll")
 
 
 def euclidean(left, right):
@@ -24,78 +24,35 @@ def eye_aspect_ratio(points, indices):
 
 
 def mouth_aspect_ratio(points):
-    # MediaPipe points: outer corners, upper/lower lips, and cheek-adjacent anchors.
-    left, upper_left, upper, upper_right, right, lower_right, lower, lower_left = (
-        points[index] for index in MOUTH
-    )
-    vertical = (
-        euclidean(upper, lower)
-        + euclidean(upper_left, lower_left)
-        + euclidean(upper_right, lower_right)
-    ) / 3.0
-    horizontal = euclidean(left, right)
+    """Mean inner-lip opening divided by mouth width (points in pixels)."""
+    vertical = np.mean([euclidean(points[up], points[low]) for up, low in MOUTH_PAIRS])
+    horizontal = euclidean(points[MOUTH_CORNERS[0]], points[MOUTH_CORNERS[1]])
     if horizontal == 0:
         return 0.0
     return float(vertical / horizontal)
 
 
-def head_pose(points, width, height):
-    image_points = np.asarray(
-        [
-            points[index][:2] * np.asarray([width, height])
-            for index in (1, 152, 33, 263, 61, 291)
-        ],
-        dtype=np.float32,
-    )
-    model_points = np.asarray(
-        [
-            [0.0, 0.0, 0.0],
-            [0.0, -63.6, -12.5],
-            [-43.3, 32.7, -26.0],
-            [43.3, 32.7, -26.0],
-            [-28.9, -28.9, -24.1],
-            [28.9, -28.9, -24.1],
-        ],
-        dtype=np.float32,
-    )
-    camera_matrix = np.asarray(
-        [
-            [width, 0.0, width / 2.0],
-            [0.0, width, height / 2.0],
-            [0.0, 0.0, 1.0],
-        ],
-        dtype=np.float32,
-    )
-    success, rotation, translation = cv2.solvePnP(
-        model_points,
-        image_points,
-        camera_matrix,
-        np.zeros((4, 1)),
-        flags=cv2.SOLVEPNP_ITERATIVE,
-    )
-    if not success:
-        return 0.0, 0.0, 0.0
-    rotation_matrix, _ = cv2.Rodrigues(rotation)
-    sy = np.sqrt(rotation_matrix[0, 0] ** 2 + rotation_matrix[1, 0] ** 2)
-    singular = sy < 1e-6
-    if singular:
-        pitch = np.arctan2(-rotation_matrix[1, 2], rotation_matrix[1, 1])
-        yaw = np.arctan2(-rotation_matrix[2, 0], sy)
-        roll = 0.0
-    else:
-        pitch = np.arctan2(rotation_matrix[2, 1], rotation_matrix[2, 2])
-        yaw = np.arctan2(-rotation_matrix[2, 0], sy)
-        roll = np.arctan2(rotation_matrix[1, 0], rotation_matrix[0, 0])
-    degrees = np.degrees([pitch, yaw, roll])
-    return tuple(float(value) for value in degrees)
+def head_pose(matrix):
+    """Pitch, yaw, roll in degrees from MediaPipe's facial transformation matrix.
+
+    A frontal face is close to (0, 0, 0); the angles do not wrap at +-180.
+    """
+    if matrix is None:
+        return float("nan"), float("nan"), float("nan")
+    rotation = np.asarray(matrix, dtype=np.float64)[:3, :3]
+    pitch = np.arctan2(rotation[2, 1], rotation[2, 2])
+    yaw = np.arcsin(-np.clip(rotation[2, 0], -1.0, 1.0))
+    roll = np.arctan2(rotation[1, 0], rotation[0, 0])
+    return tuple(float(value) for value in np.degrees([pitch, yaw, roll]))
 
 
-def extract_frame_features(landmarks, width, height):
+def extract_frame_features(landmarks, matrix=None):
+    """Per-frame features from landmarks in pixel coordinates."""
     left_ear = eye_aspect_ratio(landmarks, LEFT_EYE)
     right_ear = eye_aspect_ratio(landmarks, RIGHT_EYE)
     ear = (left_ear + right_ear) / 2.0
     mar = mouth_aspect_ratio(landmarks)
-    pitch, yaw, roll = head_pose(landmarks, width, height)
+    pitch, yaw, roll = head_pose(matrix)
     return {
         "left_ear": left_ear,
         "right_ear": right_ear,

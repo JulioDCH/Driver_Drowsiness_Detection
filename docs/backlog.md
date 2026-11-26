@@ -2,7 +2,7 @@
 
 Sistema de detección de somnolencia en conductores mediante Deep Learning, organizado en cinco sprints secuenciales.
 
-**Estado actual:** Sprints 1 y 2 completados. Sprints 3-5 planificados.
+**Estado actual:** Sprints 1-4 completados. Sprint 5 planificado.
 
 ## Resumen de sprints
 
@@ -10,8 +10,8 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 |---|---|---|
 | 1 | Entorno reproducible, auditoría de datos y splits sin fuga | Completado |
 | 2 | Etapa A: preprocesado y clasificación de ojos/boca | Completado |
-| 3 | Etapa B: extracción de features faciales y baseline EAR/MAR | Planificado |
-| 4 | Modelos temporales y ablaciones de features | Planificado |
+| 3 | Etapa B: extracción de features faciales y baseline EAR/MAR | Completado |
+| 4 | Modelos temporales y ablaciones de features | Completado |
 | 5 | Generalización, evaluación final, demo y documentación | Planificado |
 
 ## Sprint 1 - Entorno, datos y splits (COMPLETADO)
@@ -92,7 +92,9 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 - Una sola semilla: falta estimar la varianza.
 - El modelo de cuatro clases no recibió el ajuste extra de los binarios de boca.
 
-## Sprint 3 - Etapa B: extracción de features y baseline
+## Sprint 3 - Etapa B: extracción de features y baseline (COMPLETADO)
+
+Resultados e interpretación: `docs/sprint3_temporal_features.md` y `docs/stage4_results.md`.
 
 **Objetivo:** convertir los videos en series temporales de features faciales y establecer el baseline tradicional.
 
@@ -121,7 +123,9 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 
 **Bloqueante:** el mapeo `Alert`/`Drowsy` debe cerrarse al inicio de este sprint; condiciona el Sprint 4.
 
-## Sprint 4 - Modelos temporales y ablaciones
+## Sprint 4 - Modelos temporales y ablaciones (COMPLETADO)
+
+Resultados e interpretación: `docs/sprint4_temporal_models.md` y `docs/stage4_results.md`.
 
 **Objetivo:** comparar arquitecturas secuenciales y medir el aporte de cada grupo de features.
 
@@ -186,7 +190,7 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
-| Sin clase `Alert` en NITYMED | Bloquea el modelo temporal | Definir mapeo de etiquetas al inicio del Sprint 3 |
+| Sin clase `Alert` en NITYMED | La tarea real es microsueño vs. bostezo, no alerta vs. somnolencia | Documentado en Sprint 3; requiere datos de alerta o anotación por intervalos |
 | Conflictos de etiqueta `yawn`/`no_yawn` | Ruido de entrenamiento | Revisados por muestreo en Sprint 2: casi todos correctos; 2 imágenes dudosas en el grupo 791 |
 | Resoluciones heterogéneas en ojos | Preprocesado inestable | Redimensionado único a 224x224 |
 | Fuga entre frames de un mismo video | Métricas infladas | Splits por video ya implementados |
