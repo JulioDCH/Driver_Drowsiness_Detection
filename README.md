@@ -263,9 +263,16 @@ These alert levels will be defined and evaluated during model development. The s
 
 ## Project Status
 
-**Status:** Research and Development
+**Status:** Sprints 1-5 completed (research prototype)
 
-This project is currently in the research, dataset preparation, and architecture design phase. Experimental results and model performance will be added as development progresses.
+All planned experiments were executed: image classification (eyes and mouth), temporal feature extraction, temporal models with ablations, and the cross-dataset check. Main results: 99.5-100% eye accuracy, 92.6-97.7% mouth accuracy, and 95.2% balanced accuracy in cross-validation for the best temporal model. The cross-dataset transfer to nighttime videos did not work (AUC 0.48-0.60), and the available labels correspond to microsleep vs. yawning rather than alert vs. drowsy.
+
+- Final technical report: [docs/report.md](docs/report.md)
+- Backlog and sprint evidence: [docs/backlog.md](docs/backlog.md)
+- Reproducibility and commands: [docs/reproducibility.md](docs/reproducibility.md)
+- Three-level demo: [demo/README.md](demo/README.md)
+
+The system is an experimental research prototype and is not intended to replace certified driver-monitoring or safety systems.
 
 ---
 

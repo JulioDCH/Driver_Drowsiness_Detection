@@ -1,0 +1,32 @@
+Artefactos de los Sprints 1-4 (no incluidos en GitHub por tamaño)
+=================================================================
+
+Instalación: descomprimir en la RAÍZ del repositorio (la carpeta que contiene
+src/, configs/, docs/). Las rutas dentro del zip ya son las del proyecto.
+
+Zip 1 - DriverDrowsiness_artefactos.zip
+  models/stage1/mobilenetv2_*/model.keras   Clasificadores de imagen (Sprint 2)
+  models/stage4/<config>/model.keras        Modelos temporales finales (Sprint 4)
+  models/stage4/<config>/scaler.npz         Normalización obligatoria para usarlos
+  models/face_landmarker.task               MediaPipe Face Landmarker
+  data/processed/splits/                    Splits train/val/test (Sprint 1)
+  data/processed/features/                  Features por frame y ventana (Sprint 3)
+  results/                                  Métricas, predicciones, curvas, logs
+
+Zip 2 - DriverDrowsiness_modelos_resnet50v2.zip (opcional)
+  models/stage1/resnet50v2_*/model.keras    Clasificadores ResNet50V2 (Sprint 2)
+
+Para el Sprint 5
+  - Demo: modelo temporal elegido por validación cruzada antes de test:
+    models/stage4/stage4_ablation_eyes_mouth_perclos (BiLSTM, ojos + boca + PERCLOS).
+    Las features de entrada y el escalado se construyen con
+    src/stage2_temporal_analysis/dataset.py; el modelo usa la capa
+    PositionalEmbedding de models.py solo en cnn_transformer.
+  - Experimento 6 (imágenes -> NITYMED): mejores modelos de imagen en test:
+    ojos  -> mobilenetv2_eyes (99,5 %) o resnet50v2_eyes (100 %)
+    boca  -> resnet50v2_mouth_tuned (97,7 %) o mobilenetv2_mouth_tuned (92,6 %)
+  - Resultados resumidos: docs/stage1_results.md y docs/stage4_results.md.
+  - test ya fue evaluado una vez en todos los modelos (results/*/test*.json,
+    metrics_test.json). Volver a evaluarlo exige --force / --force-test.
+
+Entorno: Python 3.13, TensorFlow 2.21.0, Keras 3.15.1 (requirements.txt).

@@ -15,6 +15,7 @@ data/raw/
 data/processed/
 models/*
 results/*
+demo/outputs/
 !models/.gitkeep
 !results/.gitkeep
 

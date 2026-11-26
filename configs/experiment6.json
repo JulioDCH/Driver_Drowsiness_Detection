@@ -1,0 +1,25 @@
+{
+  "name": "experiment6",
+  "landmark_model": "models/face_landmarker.task",
+  "models": {
+    "eyes": "models/stage1/mobilenetv2_eyes/model.keras",
+    "mouth": "models/stage1/mobilenetv2_mouth_tuned/model.keras"
+  },
+  "reference_experiments": {
+    "eyes": "mobilenetv2_eyes",
+    "mouth": "mobilenetv2_mouth_tuned"
+  },
+  "classifier_image_size": 224,
+  "frame_stride": 25,
+  "max_frames_per_video": 80,
+  "eye_margin": 1.0,
+  "face_margin": 1.5,
+  "ear_closed_threshold": 0.21,
+  "positive_categories": {
+    "p_closed": "Microsleep",
+    "p_yawn_face": "Yawning",
+    "p_yawn_frame": "Yawning"
+  },
+  "splits_dir": "data/processed/splits",
+  "features_dir": "data/processed/features"
+}

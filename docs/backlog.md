@@ -2,7 +2,7 @@
 
 Sistema de detección de somnolencia en conductores mediante Deep Learning, organizado en cinco sprints secuenciales.
 
-**Estado actual:** Sprints 1-4 completados. Sprint 5 planificado.
+**Estado actual:** los cinco sprints están completados.
 
 ## Resumen de sprints
 
@@ -12,7 +12,7 @@ Sistema de detección de somnolencia en conductores mediante Deep Learning, orga
 | 2 | Etapa A: preprocesado y clasificación de ojos/boca | Completado |
 | 3 | Etapa B: extracción de features faciales y baseline EAR/MAR | Completado |
 | 4 | Modelos temporales y ablaciones de features | Completado |
-| 5 | Generalización, evaluación final, demo y documentación | Planificado |
+| 5 | Generalización, evaluación final, demo y documentación | Completado |
 
 ## Sprint 1 - Entorno, datos y splits (COMPLETADO)
 
@@ -151,9 +151,19 @@ Resultados e interpretación: `docs/sprint4_temporal_models.md` y `docs/stage4_r
 - Se reportan FPR y FNR además de las métricas estándar.
 - La validación es por video, no por ventana.
 
-## Sprint 5 - Generalización, demo y documentación
+## Sprint 5 - Generalización, demo y documentación (COMPLETADO)
 
 **Objetivo:** evaluar la transferencia entre dominios y entregar el prototipo y la documentación final.
+
+| ID | Tarea | Estado | Evidencia |
+|---|---|---|---|
+| S5-01 | Experimento 6: generalización imágenes → NITYMED | Hecho | `scripts/run_experiment6.py`, `docs/experiment6_cross_dataset.md` |
+| S5-02 | Prototipo de demo con tres niveles | Hecho | `demo/README.md`, `scripts/run_demo.py`, `src/pipeline/demo.py` |
+| S5-03 | Informe técnico final | Hecho | `docs/report.md` |
+| S5-04 | Revisión de reproducibilidad | Hecho | `docs/reproducibility.md`, splits regenerados idénticos byte a byte |
+
+**Resultado del Experimento 6:** no hay transferencia utilizable. En ojos el AUC global es 0,60 (val 0,92, test 0,52) y el umbral produce FPR 74 %; en boca el AUC queda en 0,48-0,57 y la predicción no sigue al MAR. La señal de ojos conserva el orden (correlación -0,66 con EAR) pero se sesga hacia `Closed`. El demo debe apoyarse en la Etapa B.
+
 
 **Alcance**
 
