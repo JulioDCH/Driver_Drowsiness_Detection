@@ -25,6 +25,8 @@ from src.stage2_temporal_analysis.features import FRAME_FEATURES, aggregate_wind
 TEMPORAL_LABELS = {
     "Microsleep": "Drowsy",
     "Yawning": "Alert",
+    # YawDD normal driving / talking (added for the awake class).
+    "Awake": "Alert",
 }
 SPLITS = ("train", "val", "test")
 
@@ -48,14 +50,23 @@ def process_video(task):
     if not capture.isOpened():
         raise RuntimeError(f"Could not open video: {video_path}")
     fps = capture.get(cv2.CAP_PROP_FPS) or 25.0
+    # Optional resampling (e.g. YawDD 30 fps -> 25 fps): keep the source frame
+    # nearest to each target timestamp and renumber frames at the target rate.
+    target = task.get("target_fps")
+    step = fps / target if target and fps > target + 0.5 else 1.0
+    out_fps = fps / step
     rows = []
     with FaceLandmarkDetector(model_path) as detector:
         frame_number = 0
+        source_index = -1
         while True:
             ok, frame = capture.read()
             if not ok:
                 break
-            detection = detector.detect(frame, frame_number * 1000.0 / fps)
+            source_index += 1
+            if round(frame_number * step) != source_index:
+                continue
+            detection = detector.detect(frame, frame_number * 1000.0 / out_fps)
             row = {"frame": frame_number, "face_detected": detection is not None, "faces": 0}
             if detection is None:
                 row.update({name: np.nan for name in FRAME_FEATURES})
@@ -70,8 +81,8 @@ def process_video(task):
     for key in ("category", "path", "split"):
         frame.insert(0, key, task[key])
     frame.insert(3, "temporal_label", temporal_label(task["category"]))
-    frame.attrs["fps"] = fps
-    return frame, fps
+    frame.attrs["fps"] = out_fps
+    return frame, out_fps
 
 
 def window_rows(frames, windows, fps, ear_closed_threshold, mar_yawn_threshold):
@@ -117,6 +128,8 @@ def extract_features(
     ear_closed_threshold=0.21,
     mar_yawn_threshold=0.60,
     workers=4,
+    windows_prefix="windows",
+    target_fps=None,
 ):
     root = Path(root).resolve()
     windows_dir, output_dir = Path(windows_dir), Path(output_dir)
@@ -124,7 +137,7 @@ def extract_features(
 
     windows = []
     for split in SPLITS:
-        path = windows_dir / f"windows_{split}.csv"
+        path = windows_dir / f"{windows_prefix}_{split}.csv"
         if not path.exists():
             raise FileNotFoundError(path)
         windows.append(pd.read_csv(path).assign(split=split))
@@ -140,6 +153,7 @@ def extract_features(
             "category": video.category,
             "video_path": root / video.path,
             "model_path": str(model_path),
+            "target_fps": target_fps,
         }
         for video in videos.itertuples(index=False)
     ]
@@ -215,6 +229,8 @@ def parse_args():
     parser.add_argument("--ear-threshold", type=float, default=0.21)
     parser.add_argument("--mar-threshold", type=float, default=0.60)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--windows-prefix", default="windows")
+    parser.add_argument("--target-fps", type=float, default=None)
     return parser.parse_args()
 
 
@@ -230,5 +246,7 @@ if __name__ == "__main__":
         ear_closed_threshold=args.ear_threshold,
         mar_yawn_threshold=args.mar_threshold,
         workers=args.workers,
+        windows_prefix=args.windows_prefix,
+        target_fps=args.target_fps,
     )
     print(json.dumps(result, indent=2))

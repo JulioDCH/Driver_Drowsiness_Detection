@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detección de somnolencia en conductores</title>
+  <meta name="description" content="Simulador del proyecto de detección de somnolencia en conductores con Deep Learning (UNMSM): datos, resultados y prueba del modelo en el navegador.">
+  <meta property="og:title" content="Detección de somnolencia en conductores">
+  <meta property="og:description" content="Prueba en el navegador un modelo que distingue conductor despierto, bostezo y microsueño a partir de la cara.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M12 34c6-10 14-14 20-14s14 4 20 14c-6 8-14 12-20 12s-14-4-20-12z' fill='white'/%3E%3Ccircle cx='32' cy='33' r='7' fill='%232563eb'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Detección de somnolencia en conductores</h1>
+    <p class="subtitle">Simulador del proyecto: datos usados, resultados y prueba del modelo entrenado, todo en tu navegador.</p>
+    <p class="authors">Adriano J. Medrano Garay · Julio D. Chavez Huamani · Oder P. Quincho Cordova ·
+      Universidad Nacional Mayor de San Marcos</p>
+    <nav>
+      <button data-tab="project" class="active">Proyecto</button>
+      <button data-tab="data">Datos</button>
+      <button data-tab="results">Resultados</button>
+      <button data-tab="try">Probar</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+
+  <!-- Proyecto -->
+  <section id="project" class="tab active">
+    <div class="card intro">
+      <h2>¿Qué hace este proyecto?</h2>
+      <p>Detecta signos de somnolencia en un conductor a partir de su cara. En cada fotograma mide cuánto están
+        abiertos los ojos y la boca; un modelo de Deep Learning analiza cómo cambian esas medidas en el tiempo y
+        decide si el conductor está <b>despierto</b>, <b>bostezando</b> o en <b>microsueño</b>.</p>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--normal)"></span><b>Normal</b> · despierto</span>
+        <span><span class="dot" style="background:var(--caution)"></span><b>Precaución</b> · bostezo</span>
+        <span><span class="dot" style="background:var(--danger)"></span><b>Peligro</b> · microsueño</span>
+      </div>
+      <p class="links">
+        <button class="primary" data-goto="try">Probar el modelo</button>
+        <a class="secondary" href="https://github.com/JulioDCH/DriverDrowsiness_Detection" target="_blank" rel="noopener">Código en GitHub</a>
+        <a class="secondary" href="deteccion_somnolencia.html" download id="download-single">Descargar la página (un solo archivo)</a>
+      </p>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>1 · Etapa A: imágenes</h3>
+        <p>Clasificadores de <b>ojos</b> (abiertos / cerrados) y <b>boca</b> (bostezo / sin bostezo) con transfer
+          learning (MobileNetV2 y ResNet50V2) sobre el Drowsiness Dataset.</p>
+      </div>
+      <div class="card">
+        <h3>2 · Etapa B: video</h3>
+        <p>MediaPipe localiza 478 puntos de la cara en cada fotograma; con ellos se calculan EAR y MAR. Ventanas de
+          30 fotogramas (1,2 s) alimentan una BiLSTM de 3 clases entrenada con NITYMED y YawDD.</p>
+      </div>
+      <div class="card">
+        <h3>3 · Niveles de alerta</h3>
+        <p>El modelo propone una clase (media de ~12 s) y cada nivel exige ver su evidencia en el último minuto:
+          ojos cerrados ≥ 0,5 s o PERCLOS ≥ 10 % para Peligro, y boca muy abierta ≥ 1 s para Precaución.</p>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Cómo usar esta página</h3>
+        <ol>
+          <li>Abre <b>Probar → Videos de prueba</b>, elige un video y pulsa <b>Reproducir</b>.</li>
+          <li>En <b>Simulador</b>, mueve los controles (parpadeos, microsueños, bostezos) y mira cómo cambia el nivel.</li>
+          <li>En <b>Cámara o video propio</b>, usa tu cámara o un video del ordenador. Nada sale de tu navegador.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Glosario</h3>
+        <dl class="glossary">
+          <dt>EAR</dt><dd>Apertura del ojo (alto / ancho). Ojo abierto ≈ 0,28; cerrado &lt; 0,18.</dd>
+          <dt>MAR</dt><dd>Apertura de la boca. Boca cerrada ≈ 0,02; bostezo ≈ 0,8.</dd>
+          <dt>PERCLOS</dt><dd>Porcentaje del tiempo con los ojos cerrados.</dd>
+          <dt>Microsueño</dt><dd>Cierre involuntario de los ojos de 0,5 s o más.</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>El modelo que se ejecuta aquí</h2>
+      <p><span id="model-name"></span>: <span id="model-arch"></span>, <span id="model-params"></span> parámetros.
+        Recibe por fotograma EAR (media, izquierdo y derecho), MAR, PERCLOS de la ventana y si se detectó la cara,
+        y devuelve la probabilidad de cada clase. Sus resultados coinciden con los de Keras: la diferencia máxima es
+        inferior a 0,00001 en las 2.895 ventanas de los 58 videos de test.</p>
+    </div>
+
+    <div class="note">
+      <b>Importante:</b> NITYMED solo tiene microsueños y bostezos grabados de noche; los conductores despiertos
+      vienen de YawDD, grabado de día con otra cámara, así que el modelo puede apoyarse en parte en el día o la noche.
+      Además, por sí solo confunde a veces a un conductor callado con un microsueño y una sonrisa con un bostezo; por
+      eso cada nivel exige ver en la cara la evidencia que le corresponde. Es un prototipo de investigación, no un
+      sistema de seguridad.
+    </div>
+  </section>
+
+  <!-- Datos -->
+  <section id="data" class="tab">
+    <div class="grid">
+      <div class="card">
+        <h3>Drowsiness Dataset (Etapa A)</h3>
+        <div class="stat" id="images-total"></div>
+        <p class="muted">imágenes en 4 clases; ojos en primer plano y cabina completa para la boca.</p>
+      </div>
+      <div class="card">
+        <h3>NITYMED (Etapa B)</h3>
+        <div class="stat" id="videos-total"></div>
+        <p class="muted">videos nocturnos de microsueño y bostezo, 1280×720 a 25 fps.</p>
+      </div>
+      <div class="card">
+        <h3>YawDD (Etapa B, clase despierto)</h3>
+        <div class="stat" id="yawdd-total"></div>
+        <p class="muted">videos diurnos de <span id="yawdd-subjects"></span> personas conduciendo en silencio,
+          hablando o bostezando; 640×480, remuestreados de 30 a 25 fps.</p>
+      </div>
+      <div class="card">
+        <h3>Extracción de features</h3>
+        <div class="stat" id="frames-total"></div>
+        <p class="muted" id="frames-detail"></p>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Imágenes por split</h3>
+        <table id="images-table"></table>
+        <p class="small muted">Splits agrupados por similitud: ningún grupo de casi duplicados cruza splits.</p>
+      </div>
+      <div class="card">
+        <h3>Videos y ventanas por split</h3>
+        <table id="videos-table"></table>
+        <p class="small muted">NITYMED se separa por video y YawDD por persona: nadie aparece en dos splits.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Videos de test disponibles en el simulador</h3>
+      <p class="small muted">Features reales extraídas con MediaPipe. El modelo nunca vio estos videos al entrenar.</p>
+      <table id="test-videos-table"></table>
+    </div>
+  </section>
+
+  <!-- Resultados -->
+  <section id="results" class="tab">
+    <div class="card">
+      <h2>Etapa A · Clasificación de imágenes (test)</h2>
+      <table id="stage1-table"></table>
+      <p class="small muted">FNR: ojos cerrados o bostezos no detectados. FPR: falsas alarmas. Latencia por imagen en CPU.</p>
+    </div>
+    <div class="card">
+      <h2>Etapa B · Modelo de 3 clases (usado en esta página)</h2>
+      <table id="threeclass-table"></table>
+      <p class="small muted">Decisión por video: clase con mayor probabilidad media, solo el modelo, sin la regla de evidencia.
+        Validación cruzada de 5 pliegues agrupados por persona sobre 375 videos de train+val; test: 58 videos
+        (19 de NITYMED y 39 de YawDD), evaluado una sola vez. "Despiertos con alarma": despiertos clasificados como
+        bostezo o microsueño.</p>
+    </div>
+    <div class="card">
+      <h2>Sistema completo en los videos de test (modelo + regla de evidencia)</h2>
+      <table id="system-table"></table>
+      <p class="small muted">Porcentaje del tiempo en cada nivel, calculado en esta página con los videos de test.</p>
+    </div>
+    <div class="card">
+      <h2>Etapa B · Modelos binarios del Sprint 4 (microsueño frente a bostezo, solo NITYMED)</h2>
+      <table id="stage4-table"></table>
+      <p class="small muted">Validación cruzada de 5 pliegues sobre 107 videos (16 de microsueño). Test: 19 videos,
+        3 de microsueño, evaluado una sola vez. En negrita, el mejor binario, base del modelo de 3 clases.</p>
+    </div>
+    <div class="card">
+      <h2>Experimento 6 · Modelos de imagen aplicados a los videos</h2>
+      <table>
+        <tr><th>Señal</th><th class="num">AUC global</th><th class="num">AUC test</th><th class="num">FNR</th><th class="num">FPR</th></tr>
+        <tr><td>Ojos, P(cerrado)</td><td class="num">0,595</td><td class="num">0,521</td><td class="num">10,5 %</td><td class="num">73,8 %</td></tr>
+        <tr><td>Boca sobre la cara</td><td class="num">0,571</td><td class="num">0,625</td><td class="num">18,7 %</td><td class="num">57,9 %</td></tr>
+        <tr><td>Boca sobre el fotograma</td><td class="num">0,482</td><td class="num">0,479</td><td class="num">18,7 %</td><td class="num">63,2 %</td></tr>
+      </table>
+      <p class="small muted">Los clasificadores de la Etapa A, casi perfectos en sus imágenes, no transfieren al video
+        nocturno (AUC cercana a 0,5): por eso la página usa las features faciales de la Etapa B. Fuente:
+        docs/experiment6_cross_dataset.md (Sprint 5).</p>
+    </div>
+  </section>
+
+  <!-- Probar -->
+  <section id="try" class="tab">
+    <div class="segmented">
+      <button data-mode="replay" class="active">Videos de prueba</button>
+      <button data-mode="simulate">Simulador</button>
+      <button data-mode="live">Cámara o video propio</button>
+    </div>
+
+    <div id="replay" class="mode active card">
+      <p class="muted">Reproduce las features reales de un video de test y observa cómo responde el sistema.</p>
+      <div class="controls">
+        <label>Video de test<select id="replay-video"></select></label>
+        <label>Velocidad<select id="replay-speed">
+          <option value="1">x1 (tiempo real)</option>
+          <option value="4" selected>x4</option>
+          <option value="16">x16</option>
+        </select></label>
+        <button class="primary" id="replay-play">Reproducir</button>
+        <button class="secondary" id="replay-end">Ver resultado completo</button>
+      </div>
+      <div class="monitor" id="replay-monitor"></div>
+    </div>
+
+    <div id="simulate" class="mode card">
+      <p class="muted">Genera la señal de un conductor imaginario (60 s) y pásala por el sistema. Cambia los valores
+        y el resultado se recalcula al instante.</p>
+      <div class="controls">
+        <label>Escenario<select id="sim-preset">
+          <option value="blinks">Parpadeo normal</option>
+          <option value="microsleep" selected>Microsueños</option>
+          <option value="yawns">Bostezos</option>
+          <option value="mixed">Bostezos y microsueños</option>
+        </select></label>
+      </div>
+      <div class="sliders" id="sim-sliders"></div>
+      <p class="small muted">La señal sintética imita los videos reales (EAR ~0,30 con ruido nocturno, microsueños que
+        dan un PERCLOS ~27 %, bostezos con MAR ~0,8). Con parpadeo normal el nivel es <b>Normal</b> aunque el modelo
+        dude, porque no se ve ningún cierre de ojos largo ni ningún bostezo.</p>
+      <div class="monitor" id="sim-monitor"></div>
+    </div>
+
+    <div id="live" class="mode card">
+      <p class="muted">Usa tu cámara o un video del ordenador. Todo se procesa en tu navegador; nada se envía a
+        ningún servidor. Necesita internet la primera vez para descargar MediaPipe (~10 MB). Mantén la cara de frente
+        y bien iluminada.</p>
+      <div class="controls">
+        <button class="primary" id="live-camera">Usar cámara</button>
+        <label>o elige un video<input type="file" id="live-file" accept="video/*"></label>
+        <button class="secondary" id="live-stop" disabled>Detener</button>
+      </div>
+      <p class="small muted" id="live-message"></p>
+      <video id="live-video" playsinline muted></video>
+      <div class="monitor" id="live-monitor"></div>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<footer>
+  Adriano J. Medrano Garay · Julio D. Chavez Huamani · Oder P. Quincho Cordova — Universidad Nacional Mayor de San Marcos<br>
+  Datos: Drowsiness Dataset y NITYMED (Kaggle), YawDD (IEEE DataPort) · Prototipo de investigación, no es un sistema de seguridad.
+</footer>
+
+<script src="data.js"></script>
+<script src="model.js"></script>
+<script src="simulate.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

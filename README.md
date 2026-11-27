@@ -1,279 +1,179 @@
-# Driver Drowsiness Detection Using Deep Learning
+# Detección de somnolencia en conductores mediante Deep Learning
 
-A Deep Learning-based driver drowsiness detection system using a two-stage pipeline that combines lightweight CNN-based eye and mouth state classification with temporal analysis of nighttime driving videos.
+Sistema de visión por computadora que detecta signos de somnolencia a partir de la cara del
+conductor. En cada fotograma mide la apertura de ojos y boca, y un modelo temporal decide si
+el conductor está **despierto**, **bostezando** o en **microsueño**, con tres niveles de alerta:
+**Normal**, **Precaución** y **Peligro**.
 
-## Project Overview
+**[Probar la página web](https://juliodch.github.io/DriverDrowsiness_Detection/)**: datos,
+resultados y el modelo ejecutándose en el navegador, con videos de prueba, un simulador y la
+cámara.
 
-Driver drowsiness is a major risk factor in road safety. It can lead to reduced attention, slower reaction times, and involuntary microsleeps.
+> Prototipo de investigación. No sustituye a ningún sistema certificado de seguridad vial.
 
-This project proposes a computer vision system to detect driver drowsiness by analyzing facial characteristics and their temporal evolution.
+## Resultados principales
 
-The proposed architecture consists of two main stages:
-
-- **Stage A – Image-Based Classification:** A lightweight CNN based on MobileNetV2 classifies eye states (open/closed) and mouth states (yawning/non-yawning).
-- **Stage B – Temporal Analysis:** Facial features and temporal patterns extracted from nighttime driving videos are processed using deep learning models to classify the driver's condition as **Alert** or **Drowsy**.
-
-The main objective is to combine image-level classification with temporal analysis to investigate drowsiness detection under nighttime driving conditions.
-
-## Objectives
-
-- Develop a lightweight CNN model for eye and mouth state classification.
-- Extract facial features using MediaPipe Face Mesh.
-- Analyze temporal patterns associated with driver drowsiness.
-- Evaluate different deep learning architectures for sequential classification.
-- Investigate cross-dataset generalization between image datasets and nighttime driving videos.
-- Develop a demonstration that identifies different driver alertness levels.
-
-## Proposed Architecture
-
-The system follows a two-stage pipeline.
-
-### Stage A: Image-Based Classification
-
-**Dataset:** [Drowsiness Dataset – Kaggle](https://www.kaggle.com/datasets/dheerajperumandla/drowsiness-dataset)
-
-A lightweight CNN based on MobileNetV2 will be trained to recognize eye and mouth conditions.
-
-| Feature | Classes |
+| Componente | Resultado |
 |---|---|
-| Eyes | Open / Closed |
-| Mouth | Yawning / Non-Yawning |
+| Ojos abiertos/cerrados (imágenes, test) | 99,5 % (MobileNetV2) y 100 % (ResNet50V2) |
+| Bostezo (imágenes, test) | 92,6 % (MobileNetV2) y 97,7 % (ResNet50V2), FNR 1,9 % |
+| Microsueño frente a bostezo (video, validación cruzada) | 95,2 % de balanced accuracy (BiLSTM, ojos + boca + PERCLOS) |
+| Despierto / bostezo / microsueño (video, test) | 86,4 % de balanced accuracy; 3/3 microsueños detectados |
+| Sistema completo en test (modelo + regla de evidencia) | 95-100 % del tiempo en Normal con conductores despiertos; 87 % en Peligro con microsueños |
+| Transferencia de imagen a video nocturno (Exp. 6) | No funciona: AUC 0,48-0,60 |
 
-Two classification approaches will be investigated:
+## Cómo funciona
 
-1. A four-class classification model.
-2. Two independent binary classification models.
+```
+Video ──► MediaPipe Face Landmarker (478 puntos) ──► EAR, MAR, PERCLOS por fotograma
+     ──► ventanas de 30 fotogramas (1,2 s) ──► BiLSTM de 3 clases
+     ──► media de ~12 s + regla de evidencia ──► Normal / Precaución / Peligro
+```
 
-**Models to compare:**
-- MobileNetV2
-- ResNet50V2
+1. **Etapa A, imágenes.** Clasificadores de ojos (abiertos/cerrados) y boca (bostezo/no
+   bostezo) con transfer learning (MobileNetV2 y ResNet50V2, 224×224, ajuste fino en dos fases).
+2. **Etapa B, video.** Se calculan EAR (apertura de ojos), MAR (apertura de boca) y pose a
+   partir de los puntos faciales. Se compararon 1D-CNN, LSTM, BiLSTM y CNN-Transformer, más
+   ablaciones de features. El modelo final es una BiLSTM de 11 075 parámetros que distingue
+   despierto, bostezo y microsueño.
+3. **Regla de evidencia.** Cada nivel exige ver en la cara la evidencia que le corresponde en
+   el último minuto:
+   - **Peligro:** el modelo dice microsueño **y** hay un cierre de ojos ≥ 0,5 s o PERCLOS ≥ 10 %.
+   - **Precaución:** el modelo dice bostezo o microsueño **y** se vio la boca muy abierta ≥ 1 s.
+   - **Normal:** en cualquier otro caso. Así, una sonrisa no se confunde con un bostezo.
 
-**Training strategy:**
-- Transfer learning.
-- Input resolution: 224 × 224.
-- Data augmentation.
-- Adam optimizer.
-- Early stopping.
-- Dropout regularization.
+## Datos
 
-**Evaluation metrics:**
-- Accuracy
-- Precision
-- Recall
-- F1-score
-- Confusion matrix
-
-### Stage B: Temporal Analysis
-
-**Dataset:** [NITYMED – Kaggle](https://www.kaggle.com/datasets/nikospetrellis/nitymed)
-
-Nighttime driving videos will be processed to extract facial characteristics and identify temporal patterns associated with drowsiness.
-
-**Processing pipeline:**
-
-1. Extract frames from the videos.
-2. Detect facial landmarks using MediaPipe Face Mesh.
-3. Calculate Eye Aspect Ratio (EAR).
-4. Calculate Mouth Aspect Ratio (MAR).
-5. Optionally estimate head pose.
-6. Calculate PERCLOS (Percentage of Eye Closure).
-7. Build temporal sequences using sliding windows.
-8. Classify each sequence as **Alert** or **Drowsy**.
-
-**Temporal features:**
-
-| Feature | Description |
-|---|---|
-| EAR | Measures eye openness. |
-| MAR | Measures mouth opening and yawning behavior. |
-| Head Pose | Estimates head orientation and movement. |
-| PERCLOS | Measures the proportion of time the eyes remain closed. |
-| Yawning Frequency | Counts yawning events over a time window. |
-| Eye Closure Duration | Measures prolonged eye closure. |
-
-**Temporal models to compare:**
-- 1D-CNN
-- LSTM
-- BiLSTM
-- Lightweight CNN-Transformer
-
-## Research Background
-
-This project draws on three scientific studies that provide methodological references for the proposed architecture.
-
-### 1. Phan et al. (2021)
-
-**An Efficient Approach for Detecting Driver Drowsiness Based on Deep Learning**
-
-- Transfer learning using MobileNetV2 and ResNet50V2.
-- CNN-based image classification.
-- Comparison of model performance and computational efficiency.
-- Evaluation using classification metrics.
-
-[Read the paper](https://doi.org/10.3390/app11188441)
-
-### 2. Rahmawati et al. (2025)
-
-**Facial-feature-based driver drowsiness research**
-
-- Facial feature extraction using MediaPipe.
-- EAR, MAR, and head pose analysis.
-- Comparison of 1D-CNN, LSTM, and BiLSTM.
-- Evaluation of individual and combined facial features.
-- Cross-validation as part of model evaluation.
-
-[Research reference](https://www.google.com/search?q=Rahmawati+2025+Communications+in+Science+and+Technology+driver+drowsiness)
-
-### 3. Bouyer et al. (2026)
-
-**CNN-Transformer-based driver drowsiness detection research**
-
-- Temporal analysis of video sequences.
-- Facial feature sequences.
-- CNN-Transformer hybrid architecture.
-- Attention-based temporal learning.
-- Ablation studies and safety-oriented evaluation metrics.
-
-[Read the paper](https://doi.org/10.1007/s44163-026-01575-8)
-
-## Datasets
-
-### Drowsiness Dataset
-
-**Source:** Kaggle
-
-https://www.kaggle.com/datasets/dheerajperumandla/drowsiness-dataset
-
-**Purpose:** Training and evaluating Stage A.
-
-The dataset will be inspected to confirm its directory structure, labels, class distribution, image dimensions, and possible duplicates before training.
-
-### NITYMED Dataset
-
-**Source:** Kaggle
-
-https://www.kaggle.com/datasets/nikospetrellis/nitymed
-
-**Purpose:** Temporal analysis and nighttime video evaluation in Stage B.
-
-The dataset will be inspected to identify:
-- Video annotations and their format.
-- Drowsiness-related events.
-- Microsleep episodes.
-- Yawning events.
-- Driver behaviors and lighting conditions.
-
-**Note:** The availability and format of usable temporal annotations must be verified after downloading the dataset. If suitable annotations are unavailable, video intervals may need to be manually labeled.
-
-## Technologies and Tools
-
-| Technology | Purpose |
-|---|---|
-| Python | Main programming language |
-| TensorFlow / PyTorch | Deep Learning development |
-| OpenCV | Image and video processing |
-| MediaPipe | Facial landmark detection |
-| NumPy | Numerical operations |
-| Pandas | Dataset and feature management |
-| Scikit-learn | Evaluation and validation |
-| Matplotlib | Data visualization |
-
-## Experimental Design
-
-The following experiments are planned to evaluate the proposed system.
-
-| # | Experiment | Objective |
+| Dataset | Uso | Contenido |
 |---|---|---|
-| 1 | EAR/MAR threshold-based detection | Establish a traditional baseline. |
-| 2 | MobileNetV2 vs. ResNet50V2 | Compare image classification performance. |
-| 3 | Eyes vs. Eyes + Mouth vs. Eyes + Mouth + Head Pose | Evaluate facial feature combinations. |
-| 4 | 1D-CNN vs. BiLSTM vs. CNN-Transformer | Compare temporal architectures. |
-| 5 | With and without PERCLOS | Evaluate the contribution of PERCLOS. |
-| 6 | Drowsiness Dataset → NITYMED | Investigate cross-dataset generalization. |
+| [Drowsiness Dataset](https://www.kaggle.com/datasets/dheerajperumandla/drowsiness-dataset) (Kaggle) | Etapa A | 2 900 imágenes: Open, Closed, no_yawn, yawn |
+| [NITYMED](https://www.kaggle.com/datasets/nikospetrellis/nitymed) (Kaggle) | Etapa B | 126 videos nocturnos (1280×720, 25 fps): 19 de microsueño y 107 de bostezo |
+| [YawDD](https://ieee-dataport.org/open-access/yawdd-yawning-detection-dataset) (IEEE DataPort) | Etapa B, clase despierto | 307 videos diurnos de 90 personas conduciendo en silencio, hablando o bostezando |
 
-## Evaluation Metrics
+- **Particiones sin fuga.** Las imágenes se agrupan por similitud, NITYMED se separa por
+  video y YawDD por persona, de modo que ningún grupo, video o persona aparece en dos splits.
+- **Datos fuera de git.** Los datasets, features y modelos no están en el repositorio por
+  tamaño y licencia.
 
-The project will use the following metrics:
+## Página web
 
-**Classification performance:**
-- Accuracy
-- Precision
-- Recall
-- F1-score
-- Confusion matrix
-- Cohen's Kappa
+La página [`web/`](web/) ejecuta el modelo en el navegador: un BiLSTM reescrito en JavaScript
+cuyos resultados coinciden con Keras (diferencia < 1e-5 en 2 895 ventanas). Tiene tres modos:
 
-**Safety-oriented metrics:**
-- False Positive Rate (FPR)
-- False Negative Rate (FNR)
+- **Videos de prueba:** features reales de los 58 videos de test.
+- **Simulador:** señales sintéticas calibradas con los datos.
+- **Cámara o video propio:** MediaPipe en el navegador; nada sale del equipo.
 
-**Computational performance:**
-- Inference latency per frame.
-- Temporal window processing time.
-- Model size.
-- Training time.
+Se publica automáticamente en GitHub Pages con cada push a `main`
+([`.github/workflows/pages.yml`](.github/workflows/pages.yml)). También se puede generar en
+un único archivo HTML para compartirlo:
 
-Particular attention will be given to the False Negative Rate (FNR), since failing to detect a drowsy driver is a critical safety concern.
+```
+python scripts/build_web_single.py   # web/deteccion_somnolencia.html
+```
 
-## Development Roadmap
+## Estructura
 
-The project is planned to be developed over approximately eight weeks.
+```
+configs/          Configuración de cada experimento (JSON con herencia)
+data/             raw/ y processed/ (fuera de git)
+docs/             Informe final, resultados por sprint, auditoría, reproducibilidad
+paper/            Artículo en formato IEEE (LaTeX)
+scripts/          Auditoría, splits, entrenamiento, evaluación, informes y web
+src/
+  stage1_image_classification/   Etapa A: dataset, modelos, entrenamiento, evaluación
+  stage2_temporal_analysis/       Etapa B: landmarks, features, modelos temporales, 3 clases
+  pipeline/                       Demo, experimento 6 y regla de niveles de alerta
+  utils/                          Configuración y reproducibilidad
+tests/            Pruebas (pytest)
+web/              Página web del simulador
+```
 
-| Phase | Activities | Duration |
-|---|---|---|
-| 1 | Dataset preparation and environment setup | Week 1 |
-| 2 | Image preprocessing and CNN training | Weeks 2–3 |
-| 3 | Video processing and facial feature extraction | Week 4 |
-| 4 | Temporal model development and training | Weeks 5–6 |
-| 5 | Comparative evaluation and ablation studies | Week 7 |
-| 6 | Prototype and technical documentation | Week 8 |
+## Instalación y reproducción
 
-## Methodological Considerations
+Requisitos: Python 3.12 o 3.13 (en CPU es suficiente). Node.js es opcional y solo se usa para
+verificar el modelo web.
 
-Several aspects will be considered to ensure reliable experimental results:
+```bash
+python -m venv venv
+venv\Scripts\activate            # Windows (en Linux/macOS: source venv/bin/activate)
+pip install -r requirements.txt
+python scripts/download_landmarker.py
+```
 
-- **Data Leakage:** Data splitting will be performed by subject or video whenever possible, avoiding frame-level leakage.
-- **Class Imbalance:** Class weighting and appropriate evaluation metrics will be considered.
-- **Domain Gap:** Differences between controlled facial images and nighttime driving videos will be evaluated.
-- **Label Independence:** Temporal labels should come from independent annotations rather than being generated exclusively from the EAR/MAR thresholds used as model inputs.
-- **Cross-Validation:** Video-level validation will be considered to reduce overfitting and improve generalization.
-- **Reproducibility:** Random seeds, dataset splits, and model configurations will be documented.
+Coloca los datos en `data/raw/` (ver [docs/reproducibility.md](docs/reproducibility.md)) y ejecuta:
 
-## Expected Deliverables
+```bash
+# Sprint 1: auditoría y splits
+python scripts/audit_data.py
+python scripts/build_splits.py
+# Sprint 2: Etapa A
+python scripts/run_stage1.py train && python scripts/run_stage1.py val && python scripts/run_stage1.py test
+python scripts/report_stage1.py
+# Sprints 3-4: features, baseline y modelos temporales
+python scripts/run_stage3.py --workers 8
+python scripts/report_stage3.py
+python scripts/run_stage4.py train && python scripts/run_stage4.py test
+python scripts/report_stage4.py
+# Sprint 5: experimento 6 y demo
+python scripts/run_experiment6.py && python scripts/report_experiment6.py
+python scripts/run_demo.py --list
+# Clase despierto (YawDD) y modelo de 3 clases
+python scripts/build_yawdd_splits.py
+python -m src.stage2_temporal_analysis.extract --windows-prefix yawdd_windows --output-dir data/processed/features_yawdd --target-fps 25 --workers 8
+python -m src.stage2_temporal_analysis.multiclass --config configs/threeclass_bilstm.json
+python -m src.stage2_temporal_analysis.multiclass --config configs/threeclass_bilstm.json --test
+# Página web
+python scripts/export_web.py && node web/verify.js
+# Pruebas
+python -m pytest -q
+```
 
-- Image preprocessing and augmentation scripts.
-- Trained CNN classification models.
-- Video processing and facial feature extraction modules.
-- Temporal deep learning models.
-- Comparative experimental results.
-- Driver drowsiness detection demonstration.
-- Technical documentation and research report.
+El conjunto de test se evalúa una sola vez: los scripts se niegan a repetirlo salvo con
+`--force` o `--force-test`. Todos los experimentos usan la semilla 42.
 
-## Expected Output
+## Documentación
 
-The final prototype is intended to display three driver alertness levels:
-
-| State | Description |
+| Documento | Contenido |
 |---|---|
-| 🟢 Normal | Driver appears alert. |
-| 🟡 Caution | Possible signs of drowsiness detected. |
-| 🔴 Danger | Strong signs of drowsiness detected. |
+| [docs/report.md](docs/report.md) | Informe técnico final |
+| [docs/threeclass_awake.md](docs/threeclass_awake.md) | Clase despierto, modelo de 3 clases y regla de evidencia |
+| [docs/stage1_results.md](docs/stage1_results.md), [docs/stage1_notes.md](docs/stage1_notes.md) | Etapa A |
+| [docs/sprint3_temporal_features.md](docs/sprint3_temporal_features.md), [docs/sprint4_temporal_models.md](docs/sprint4_temporal_models.md), [docs/stage4_results.md](docs/stage4_results.md) | Etapa B |
+| [docs/experiment6_cross_dataset.md](docs/experiment6_cross_dataset.md) | Generalización de imagen a video |
+| [docs/reproducibility.md](docs/reproducibility.md) | Entorno, semillas y comandos |
+| [docs/backlog.md](docs/backlog.md) | Backlog y evidencias de los 5 sprints |
+| [paper/](paper/) | Artículo en formato IEEE |
 
-These alert levels will be defined and evaluated during model development. The system is an experimental research prototype and is not intended to replace certified driver-monitoring or safety systems.
+## Limitaciones
 
-## Project Status
+- **Día frente a noche.** Los conductores despiertos vienen de YawDD (de día) y los
+  microsueños de NITYMED (de noche). Parte de lo que separa ambas clases puede deberse al
+  dataset y no al estado del conductor.
+- **Etiquetas por video.** No hay anotaciones por intervalo: cada ventana hereda la etiqueta
+  de su video.
+- **Pocos microsueños.** Hay 19 videos (3 en test), así que un solo video mueve mucho las
+  métricas.
+- **Posible fuga en la Etapa A.** NITYMED y el Drowsiness Dataset no identifican a las
+  personas, así que puede haber la misma persona en varios splits.
+- **Gafas de sol** impiden medir bien la apertura de los ojos.
 
-**Status:** Sprints 1-5 completed (research prototype)
+## Equipo
 
-All planned experiments were executed: image classification (eyes and mouth), temporal feature extraction, temporal models with ablations, and the cross-dataset check. Main results: 99.5-100% eye accuracy, 92.6-97.7% mouth accuracy, and 95.2% balanced accuracy in cross-validation for the best temporal model. The cross-dataset transfer to nighttime videos did not work (AUC 0.48-0.60), and the available labels correspond to microsleep vs. yawning rather than alert vs. drowsy.
+Universidad Nacional Mayor de San Marcos
 
-- Final technical report: [docs/report.md](docs/report.md)
-- Backlog and sprint evidence: [docs/backlog.md](docs/backlog.md)
-- Reproducibility and commands: [docs/reproducibility.md](docs/reproducibility.md)
-- Three-level demo: [demo/README.md](demo/README.md)
+- Adriano Jesús Medrano Garay — adriano.medrano@unmsm.edu.pe
+- Julio Daniel Chavez Huamani — julio.chavezh@unmsm.edu.pe
+- Oder Pedro Quincho Cordova — oder.quincho@unmsm.edu.pe
 
-The system is an experimental research prototype and is not intended to replace certified driver-monitoring or safety systems.
+## Referencias
 
----
-
-**Keywords:** Deep Learning · Computer Vision · Driver Drowsiness Detection · CNN · MobileNetV2 · BiLSTM · Transformer · MediaPipe · EAR · MAR · PERCLOS · Nighttime Driving
+1. A.-C. Phan, N.-H.-Q. Nguyen, T.-N. Trieu y T.-C. Phan, "An efficient approach for detecting
+   driver drowsiness based on deep learning," *Applied Sciences*, vol. 11, no. 18, 8441, 2021.
+   https://doi.org/10.3390/app11188441
+2. Rahmawati et al., estudio de somnolencia basado en features faciales (MediaPipe, EAR/MAR,
+   1D-CNN/LSTM/BiLSTM), *Communications in Science and Technology*, 2025.
+3. Bouyer et al., detección de somnolencia con CNN-Transformer, 2026.
+   https://doi.org/10.1007/s44163-026-01575-8
+4. S. Abtahi, M. Omidyeganeh, S. Shirmohammadi y B. Hariri, "YawDD: A yawning detection
+   dataset," en *Proc. ACM Multimedia Systems Conf. (MMSys)*, 2014.

@@ -1,0 +1,12 @@
+{
+  "extends": "stage4_base.json",
+  "name": "threeclass_bilstm",
+  "architecture": "bilstm",
+  "ablation": "eyes_mouth",
+  "with_perclos": true,
+  "splits_dir": "data/processed/splits",
+  "sources": {
+    "nitymed": "data/processed/features",
+    "yawdd": "data/processed/features_yawdd"
+  }
+}

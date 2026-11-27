@@ -14,9 +14,10 @@ from scripts.report_stage3 import apply, binary_metrics, predict, search_thresho
 
 
 def test_temporal_label_mapping_is_explicit_and_complete():
-    assert TEMPORAL_LABELS == {"Microsleep": "Drowsy", "Yawning": "Alert"}
+    assert TEMPORAL_LABELS == {"Microsleep": "Drowsy", "Yawning": "Alert", "Awake": "Alert"}
     assert temporal_label("Microsleep") == "Drowsy"
     assert temporal_label("Yawning") == "Alert"
+    assert temporal_label("Awake") == "Alert"
 
 
 def test_eye_aspect_ratio_decreases_for_closed_eye():

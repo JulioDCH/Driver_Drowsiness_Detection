@@ -61,9 +61,13 @@ def load_videos(features_dir):
     return videos, windows
 
 
-def build_sequences(videos, windows, columns, sequence_length=30, ear_closed_threshold=0.21):
-    """Return X (n, sequence_length, features), y (1 = Drowsy) and video paths."""
-    sequences, labels, paths = [], [], []
+def build_sequences(videos, windows, columns, sequence_length=30, ear_closed_threshold=0.21,
+                    with_starts=False):
+    """Return X (n, sequence_length, features), y (1 = Drowsy) and video paths.
+
+    With `with_starts`, also return each window's start frame.
+    """
+    sequences, labels, paths, starts = [], [], [], []
     for row in windows.itertuples(index=False):
         video = videos.get(row.path)
         if video is None:
@@ -79,9 +83,11 @@ def build_sequences(videos, windows, columns, sequence_length=30, ear_closed_thr
         sequences.append(chunk[columns].to_numpy(np.float32))
         labels.append(1 if str(row.temporal_label) == "Drowsy" else 0)
         paths.append(row.path)
+        starts.append(int(row.start_frame))
     if not sequences:
         raise ValueError("No sequences with detected faces were found")
-    return np.stack(sequences), np.asarray(labels, np.int32), np.asarray(paths)
+    result = np.stack(sequences), np.asarray(labels, np.int32), np.asarray(paths)
+    return (*result, np.asarray(starts)) if with_starts else result
 
 
 def load_sequences(features_dir, split, ablation="eyes_mouth_pose", with_perclos=False,
