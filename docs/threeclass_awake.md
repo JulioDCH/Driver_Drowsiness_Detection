@@ -2,7 +2,7 @@
 
 ## Problema
 
-Al probar la demo con un video de un conductor despierto (`data/raw/nitymed/.../Awake/`),
+Al probar la demo con un video de un conductor despierto (`data/raw/awake_tests/`),
 el sistema marcaba **Peligro**. Python daba lo mismo que la página (probabilidad media 0,54),
 así que no era un error de la web: el modelo del Sprint 4 solo vio videos de microsueño y
 de bostezo de NITYMED. Sin una clase "despierto", un conductor que no bosteza se parece más
@@ -36,7 +36,7 @@ Medianas de referencia que guiaron los umbrales (train+val):
 
 **Por qué cada nivel exige su propia evidencia.** Con la primera versión de la regla
 (cualquier signo dejaba decidir al modelo, y EAR < 0,21), un conductor que sonríe
-(`Awake/WhatsApp Video 2026-11-27 at 14.11.20.mp4`) marcaba Precaución en la página.
+(`data/raw/awake_tests/WhatsApp Video 2026-11-27 at 14.11.20.mp4`) marcaba Precaución en la página.
 Al sonreír entrecierra los ojos (EAR < 0,21 en el 9,4 % de los fotogramas, justo bajo el
 umbral de PERCLOS) y el modelo, que duda (despierto 0,32, bostezo 0,41, microsueño 0,27),
 elegía bostezo. Bastaba que el navegador midiera el EAR 0,01-0,02 más bajo que Python para
@@ -145,3 +145,10 @@ YawDD se descarga de IEEE DataPort (cuenta gratuita) o de
 `http://skuld.cs.umass.edu/traces/mmsys/2014/user06.tar` (5,3 GB) y se descomprime en
 `data/raw/yawdd/`. Su licencia permite el uso en investigación y restringe publicar
 capturas de los videos.
+
+## Videos externos de prueba
+
+Los videos de conductores despiertos grabados o reunidos por el equipo están en
+`data/raw/awake_tests/`, fuera de las carpetas de NITYMED y YawDD, para que ningún script
+de splits o de entrenamiento los incluya. Se usan solo como prueba externa, por ejemplo
+en el modo "Cámara o video propio" de la página.
