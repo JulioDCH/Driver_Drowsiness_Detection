@@ -5,21 +5,34 @@ Simulador del proyecto en una sola página con cuatro pestañas: **Proyecto**, *
 de 3 clases (`threeclass_bilstm`: despierto, bostezo y microsueño) se ejecuta en el
 navegador.
 
-## Abrir
+## Usar la página (no hay que instalar nada)
 
-- **Rápido:** doble clic en `web/index.html`. Funcionan todas las pestañas y los modos
-  "Videos de prueba" y "Simulador".
-- **Con cámara o video propio:** el navegador solo permite la cámara desde un servidor.
-  Desde la carpeta `web/`:
+**Enlace público:** https://juliodch.github.io/DriverDrowsiness_Detection/
 
-  ```
-  python -m http.server 8000
-  ```
+Se abre en cualquier navegador, en el ordenador o en el móvil. Funcionan todos los modos,
+incluida la cámara (el navegador pedirá permiso). La primera vez que se usa la cámara se
+descarga MediaPipe (~10 MB).
 
-  Abre http://localhost:8000. La primera vez descarga MediaPipe (~10 MB), así que
-  necesita internet.
+**Archivo único para compartir:** `deteccion_somnolencia.html`. Se descarga desde el botón
+"Descargar la página (un solo archivo)" de la pestaña Proyecto, se abre con doble clic y se
+puede enviar por correo o chat. Los modos "Videos de prueba" y "Simulador" funcionan sin
+internet; para la cámara, mejor el enlace público.
 
-Enlaces directos: `index.html#data`, `#results`, `#replay`, `#simulate`, `#live`.
+Enlaces directos a cada pestaña: añade `#data`, `#results`, `#replay`, `#simulate` o `#live`
+al final del enlace.
+
+## Solo para desarrollar (opcional)
+
+Quien quiera modificar la página en su ordenador puede abrir `web/index.html` con doble
+clic, o servir la carpeta para probar la cámara en local:
+
+```
+cd web
+python -m http.server 8000
+```
+
+y abrir http://localhost:8000. Cada push a `main` que toque `web/` vuelve a publicar la
+página automáticamente.
 
 ## Modos de prueba
 
