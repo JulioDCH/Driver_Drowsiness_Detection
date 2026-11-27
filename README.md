@@ -5,7 +5,7 @@ conductor. En cada fotograma mide la apertura de ojos y boca, y un modelo tempor
 el conductor está **despierto**, **bostezando** o en **microsueño**, con tres niveles de alerta:
 **Normal**, **Precaución** y **Peligro**.
 
-**[Probar la página web](https://juliodch.github.io/DriverDrowsiness_Detection/)**: datos,
+**[Probar la página web](https://juliodch.github.io/Driver_Drowsiness_Detection/)**: datos,
 resultados y el modelo ejecutándose en el navegador, con videos de prueba, un simulador y la
 cámara.
 

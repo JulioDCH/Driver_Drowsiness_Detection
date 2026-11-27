@@ -1,5 +1,5 @@
 # Publishes the web simulator (web/) on GitHub Pages:
-# https://juliodch.github.io/DriverDrowsiness_Detection/
+# https://juliodch.github.io/Driver_Drowsiness_Detection/
 # Requires Settings > Pages > Source = "GitHub Actions".
 name: Página web
 

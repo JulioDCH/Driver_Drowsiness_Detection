@@ -7,7 +7,7 @@ navegador.
 
 ## Usar la página (no hay que instalar nada)
 
-**Enlace público:** https://juliodch.github.io/DriverDrowsiness_Detection/
+**Enlace público:** https://juliodch.github.io/Driver_Drowsiness_Detection/
 
 Se abre en cualquier navegador, en el ordenador o en el móvil. Funcionan todos los modos,
 incluida la cámara (el navegador pedirá permiso). La primera vez que se usa la cámara se
